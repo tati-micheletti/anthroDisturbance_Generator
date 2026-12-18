@@ -107,13 +107,24 @@ jobs:
           Rscript --vanilla - <<'RS'
           options(repos = c(CRAN = "https://packagemanager.posit.co/cran/__linux__/noble/2026-01-05"))
           if (!requireNamespace("remotes", quietly = TRUE)) install.packages("remotes")
-          # exact commits used for the manuscript runs; dependencies come from the CRAN snapshot above
+          # exact commits used for the manuscript runs; any of their hard dependencies not
+          # yet installed come from the CRAN snapshot above, and upgrade = "never" keeps the
+          # packages already installed. SpaDES.core's Remotes (Require, reproducible,
+          # SpaDES.tools @development) are all installed by then, so none comes from GitHub.
           pins <- c(Require = "e41bb255c1e4e5b7514eca0c125e9c376d794375",
                     reproducible = "8d52c58249b3d2f348ef1cdd121d808e50f3db59",
                     SpaDES.core = "abcea6ff234e75a05ec6228a697d9e357da2449c")
           for (p in names(pins)) {
             remotes::install_github(paste0("PredictiveEcology/", p), ref = pins[[p]],
-                                    dependencies = FALSE, upgrade = "never", force = TRUE)
+                                    dependencies = NA, upgrade = "never", force = TRUE)
+          }
+          # install_github() only warns when an install fails, and a failed install can
+          # remove the copy already installed: stop unless every pin is installed
+          for (p in names(pins)) {
+            sha <- if (nzchar(system.file(package = p))) utils::packageDescription(p)$RemoteSha
+            if (!identical(sha, pins[[p]])) {
+              stop(p, " is not installed at commit ", pins[[p]], call. = FALSE)
+            }
           }
           RS
 
